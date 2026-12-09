@@ -7,6 +7,16 @@ public class PressingDatabaseOptions
     public bool SeedDemoData { get; set; }
     public string AdminUsername { get; set; } = "admin";
     public string AdminPassword { get; set; } = "Admin@2026!";
+
+    // MySQL (embarqué par défaut : l'API démarre mysqld.exe elle-même)
+    public bool MySqlEmbedded { get; set; } = true;
+    public string MySqlHome { get; set; } = string.Empty;
+    public string MySqlDataDir { get; set; } = string.Empty;
+    public string MySqlHost { get; set; } = "127.0.0.1";
+    public int MySqlPort { get; set; } = 3307;
+    public string MySqlDatabase { get; set; } = "pressing";
+    public string MySqlUser { get; set; } = "pressing_app";
+    public string MySqlPassword { get; set; } = string.Empty;
 }
 
 public class EmailOptions

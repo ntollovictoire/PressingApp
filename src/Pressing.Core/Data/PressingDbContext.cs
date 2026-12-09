@@ -245,10 +245,9 @@ public class PressingDbContext : DbContext
         {
             entity.Property(c => c.Status).HasConversion<string>().HasDefaultValue(CashClosingStatus.Draft);
             // Une seule clôture validée par jour de caisse (les brouillons ne sont pas concernés).
+                       // MySQL ne gère pas les index filtrés : l'unicité est vérifiée par CashClosingService.
             entity.HasIndex(c => c.BusinessDate)
-                .IsUnique()
-                .HasDatabaseName("IX_CashClosings_BusinessDate_Validated")
-                .HasFilter("\"Status\" = 'Validated'");
+                .HasDatabaseName("IX_CashClosings_BusinessDate_Validated");
             entity.HasOne<StaffUser>()
                 .WithMany()
                 .HasForeignKey(c => c.CreatedByStaffId)
@@ -295,11 +294,43 @@ public class PressingDbContext : DbContext
                 .HasForeignKey(p => p.TakenByStaffId)
                 .OnDelete(DeleteBehavior.SetNull);
         });
-
         modelBuilder.Entity<AppSetting>(entity =>
         {
             entity.HasKey(s => s.Key);
             entity.Property(s => s.Key).HasMaxLength(100);
         });
+
+        AdapterTextesPourMySql(modelBuilder);
+    }
+
+    // MySQL limite une ligne à 65 535 octets et ne sait pas indexer un texte illimité.
+    // Les textes « par défaut » (4000) deviennent longtext, sauf s'ils sont indexés (varchar(255)).
+    private static void AdapterTextesPourMySql(ModelBuilder modelBuilder)
+    {
+        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+        {
+            foreach (var property in entityType.GetProperties())
+            {
+                Type providerType = property.GetValueConverter()?.ProviderClrType ?? property.ClrType;
+                if (providerType != typeof(string)) continue;
+
+                int? max = property.GetMaxLength();
+
+                if (max is > 16000)
+                {
+                    property.SetColumnType("longtext");
+                    continue;
+                }
+
+                if (max is not null && max != 4000) continue; // longueur choisie à la main : on ne touche pas
+
+                bool indexed = property.IsKey() || property.IsForeignKey() || property.IsIndex();
+                if (indexed) property.SetMaxLength(255);
+                else property.SetColumnType("longtext");
+            }
+        }
     }
 }
+    
+
+
